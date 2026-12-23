@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>צ'אט מורס</title>
+<meta name="claude:search" content="צ'אט מורס לשני חברים: מקישים נקודות וקווים על המסך ורואים מה החבר כותב. Morse code chat in Hebrew or English with tap input, sound and light playback.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e8eef0;--card:#fff;--ink:#10262e;--mute:#557079;--lamp:#f2a51a;--mine:#cfe6e2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1f27;--card:#15303b;--ink:#eaf4f4;--mute:#91adb4;--mine:#1f4a4a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1f27;--card:#15303b;--ink:#eaf4f4;--mute:#91adb4;--mine:#1f4a4a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{font-family:Rubik,Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:8px;padding:10px;max-width:520px;margin:auto}
+header{display:flex;gap:6px;align-items:center}
+input,button{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:10px;padding:9px 12px}
+input{flex:1;min-width:0}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--lamp)}
+#log{flex:1;min-height:80px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.m{background:var(--card);border-radius:14px;padding:8px 12px;max-width:88%;align-self:flex-end}
+.m.me{background:var(--mine);align-self:flex-start}
+.m small{color:var(--mute);display:block}.code{direction:ltr;unicode-bidi:isolate;display:block;font-weight:800;letter-spacing:2px;overflow-wrap:anywhere}
+.m button{padding:3px 10px;font-size:.85rem;margin-top:4px}
+#live{color:var(--mute);min-height:1.4em}
+#draft{background:var(--card);border-radius:12px;padding:8px 12px;min-height:62px}
+#pad{height:26vh;min-height:130px;border-radius:24px;background:var(--card);border:4px solid var(--lamp);font-size:1.2rem;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad.on,body.flash #pad{background:var(--lamp);color:#10262e;box-shadow:0 0 40px var(--lamp)}
+.row{display:flex;gap:6px}.row button{flex:1}#send{background:var(--lamp);color:#10262e;font-weight:600}
+#lang{min-width:88px}#share,#see{font-size:.9rem;min-height:48px;border:2px solid transparent}
+#share[aria-pressed="true"],#see[aria-pressed="true"]{border-color:var(--lamp);font-weight:600}
+#space,#del,#send{min-height:48px}#send{flex:2}
+</style>
+</head>
+<body>
+<header><input id="name" placeholder="השם שלך" maxlength="20" aria-label="השם שלך"><button id="lang">עברית</button></header>
+<div class="row"><button id="share"></button><button id="see"></button></div>
+<button id="invite">שלח קישור לחבר</button>
+<div id="status" role="status">מתחבר…</div>
+<div id="log"></div>
+<div id="live" aria-live="polite"></div>
+<div id="draft"><span class="code" id="dc"></span><div id="dt">הקשה קצרה = נקודה, לחיצה ארוכה = קו</div></div>
+<button id="pad">הקש כאן</button>
+<div class="row"><button id="space">רווח</button><button id="del">מחק</button><button id="send">שלח</button></div>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const make=s=>Object.fromEntries(s.split(' ').map(p=>[p.slice(1),p[0]]));
+const MAPS={
+he:make('א.- ב-... ג--. ד-.. ה--- ו. ז--.. ח.... ט..- י.. כ-.- ל.-.. מ-- נ-. ס-.-. ע.--- פ.--. צ.-- ק--.- ר.-. ש... ת-'),
+en:make('A.- B-... C-.-. D-.. E. F..-. G--. H.... I.. J.--- K-.- L.-.. M-- N-. O--- P.--. Q--.- R.-. S... T- U..- V...- W.-- X-..- Y-.-- Z--..')};
+'1.---- 2..--- 3...-- 4....- 5..... 6-.... 7--... 8---.. 9----. 0-----'.split(' ').forEach(p=>{MAPS.he[p.slice(1)]=MAPS.en[p.slice(1)]=p[0]});
+const decode=(code,l)=>{let t=code.trim().split(' / ').map(w=>w.split(' ').filter(Boolean).map(c=>(MAPS[l]||MAPS.he)[c]||'?').join('')).join(' ');
+if(l==='he')t=t.replace(/[כמנפצ](?= |$)/g,c=>'ךםןףץ'['כמנפצ'.indexOf(c)]);return t};
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+const me=store('mid')||Math.random().toString(36).slice(2,10);store('mid',me);
+$('name').value=store('name')||'';$('name').oninput=()=>store('name',$('name').value);
+let lang=store('lang')==='en'?'en':'he',draft='',db=null,down=0,tl,tw,ac,osc;
+const who=()=>$('name').value.trim()||'אנונימי';
+function tone(on){try{ac=ac||new AudioContext();ac.resume();if(osc){osc.stop();osc=null}if(on){osc=ac.createOscillator();const g=ac.createGain();g.gain.value=.15;osc.frequency.value=620;osc.connect(g).connect(ac.destination);osc.start()}}catch(e){}}
+let pending=null,busy=false;
+async function pushLive(){pending={name:who(),code:draft,lang,tr:shareT,at:Date.now()};if(busy||!db)return;busy=true;
+while(pending){const d=pending;pending=null;try{await db.doc('live/'+me).set(d)}catch(e){fail()}}busy=false}
+const fail=()=>$('status').textContent='לא הצלחתי לשלוח. בדקו את האינטרנט ונסו שוב.';
+function show(push=true){$('dc').textContent=draft;$('dt').textContent=draft?(seeT?decode(draft,lang):''):'הקשה קצרה = נקודה, לחיצה ארוכה = קו';$('lang').textContent=lang==='he'?'עברית':'English';if(push)pushLive()}
+function press(){if(down)return;down=performance.now();clearTimeout(tl);clearTimeout(tw);$('pad').classList.add('on');tone(true)}
+function release(){if(!down)return;draft+=performance.now()-down<250?'.':'-';down=0;$('pad').classList.remove('on');tone(false);show();
+tl=setTimeout(()=>{draft+=' ';show()},800);tw=setTimeout(()=>{draft+='/ ';show()},2200)}
+const pad=$('pad');pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);press()};pad.onpointerup=pad.onpointercancel=release;pad.oncontextmenu=e=>e.preventDefault();
+pad.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}};pad.onkeyup=release;
+const stop=()=>{clearTimeout(tl);clearTimeout(tw)};
+$('space').onclick=()=>{stop();if(draft&&!draft.endsWith('/ '))draft=draft.trimEnd()+' / ';show()};
+$('del').onclick=()=>{stop();draft=draft.endsWith('/ ')?draft.slice(0,-2):draft.trimEnd().slice(0,-1);show()};
+$('lang').onclick=()=>{lang=lang==='he'?'en':'he';store('lang',lang);show()};
+$('send').onclick=async()=>{stop();const code=draft.replace(/[ /]+$/,'');if(!code)return;const m={from:me,name:who(),code,lang,tr:shareT,t:editing?editing.t:Date.now()};if(editing)m.edited=true;
+if(!db){const i=msgs.findIndex(x=>x.t===m.t);if(i<0)msgs.push(m);else msgs[i]=m;draft='';endEdit();show(false);return}
+$('send').disabled=true;try{await db.doc('msgs/'+m.t+'-'+me).set(m);draft='';endEdit();show()}catch(e){fail()}$('send').disabled=false};
+let playing=false;
+async function play(code){if(playing)return;playing=true;const w=ms=>new Promise(r=>setTimeout(r,ms));
+for(const c of code){if(c==='.'||c==='-'){document.body.classList.add('flash');tone(true);await w(c==='.'?120:360);tone(false);document.body.classList.remove('flash');await w(120)}else await w(c==='/'?500:240)}playing=false}
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+function add(m){const code=String(m.code||''),d=el('div','m'+(m.from===me?' me':''),'');const b=el('button','','▶ השמע');b.onclick=()=>play(code);
+d.append(el('small','',String(m.name||'')),el('span','code',code),el('div','',(m.from===me?seeT:canSee(m))?decode(code,m.lang):''),b);
+if(m.from===me){const e=el('button','',editing&&editing.t===m.t?'בטל עריכה':'ערוך'),x=el('button','',armed===m.t?'למחוק? לחץ שוב':'מחק');e.onclick=()=>edit(m);x.onclick=()=>remove(m);d.append(' ',e,' ',x)}
+if(m.edited)d.append(el('small','','נערכה'));
+$('log').append(d);$('log').scrollTop=1e9}
+let drafts=[],msgs=[],editing=null,armed=0;
+function endEdit(){editing=null;$('send').textContent='שלח';render()}
+function edit(m){stop();if(editing&&editing.t===m.t){draft='';endEdit()}else{editing=m;draft=String(m.code);lang=m.lang==='en'?'en':'he';$('send').textContent='שמור';render()}show()}
+async function remove(m){if(armed!==m.t){armed=m.t;render();setTimeout(()=>{if(armed===m.t){armed=0;render()}},3000);return}
+armed=0;if(editing&&editing.t===m.t){draft='';endEdit();show()}
+if(!db){msgs=msgs.filter(x=>x.t!==m.t);render();return}
+try{await db.doc('msgs/'+m.t+'-'+me).delete()}catch(e){fail()}}
+let shareT=store('share')==='1',seeT=store('see')!=='0';
+const canSee=m=>seeT&&m.tr===true;
+function render(){$('log').replaceChildren();msgs.forEach(add)}
+function labels(){$('share').textContent=(shareT?'✓ ':'✕ ')+'החבר רואה תרגום';$('see').textContent=(seeT?'✓ ':'✕ ')+'אני רואה תרגום';$('share').setAttribute('aria-pressed',shareT);$('see').setAttribute('aria-pressed',seeT)}
+$('share').onclick=()=>{shareT=!shareT;store('share',shareT?'1':'0');labels();pushLive()};
+$('see').onclick=()=>{seeT=!seeT;store('see',seeT?'1':'0');labels();render();showLive();show(false)};
+function showLive(){$('live').replaceChildren(...drafts.filter(d=>d.code&&Date.now()-d.at<60000).map(d=>{const x=el('div','',String(d.name)+' כותב: '+(canSee(d)?decode(String(d.code),d.lang)+' ':''));x.append(el('bdi','code',String(d.code)));return x}))}
+setInterval(showLive,5000);labels();show(false);
+let room=location.hash.slice(1)||store('room')||Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
+store('room',room);history.replaceState(null,'','#'+room);
+window.onhashchange=()=>location.reload();
+$('invite').onclick=async()=>{try{if(navigator.share)await navigator.share({url:location.href});else{await navigator.clipboard.writeText(location.href);$('status').textContent='הקישור הועתק'}}catch(e){}};
+function connect(){if(!window.mqtt)return null;const base='morsechat/'+room+'/',data={msgs:new Map(),live:new Map()},subs={};
+const c=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+const emit=n=>{if(!subs[n])return;let a=[...data[n]];if(n==='msgs')a=a.sort((x,y)=>y[1].t-x[1].t).slice(0,50);subs[n]({docs:a.map(([id,v])=>({id,data:()=>v}))})};
+c.on('connect',()=>{$('status').textContent='';c.subscribe(base+'#',{qos:1})});
+c.on('offline',()=>$('status').textContent='אין חיבור, מנסה שוב…');
+c.on('message',(t,p)=>{const [n,id]=t.slice(base.length).split('/');if(!data[n]||!id)return;const text=p.toString();try{if(text)data[n].set(id,JSON.parse(text));else data[n].delete(id)}catch(e){return}emit(n)});
+const send=(path,body)=>new Promise((ok,no)=>c.publish(base+path,body,{qos:1,retain:true},e=>e?no(e):ok()));
+const col=n=>({orderBy(){return this},limit(){return this},onSnapshot(cb){subs[n]=cb;emit(n)}});
+return{doc:p=>({set:o=>send(p,JSON.stringify(o)),delete:()=>send(p,'')}),collection:col}}
+(async()=>{db=connect();
+if(!db){$('status').textContent='אין חיבור לצ׳אט. בדקו את האינטרנט ורעננו.';return}
+const err=()=>$('status').textContent='החיבור נותק. רעננו את הדף.';
+db.collection('msgs').orderBy('t','desc').limit(50).onSnapshot(s=>{$('status').textContent='';msgs=s.docs.map(d=>d.data()).reverse();render()},err);
+db.collection('live').onSnapshot(s=>{drafts=s.docs.filter(d=>d.id!==me).map(d=>d.data());showLive()},err)})();
+</script>
+</body>
+</html>
