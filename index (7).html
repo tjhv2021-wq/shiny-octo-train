@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>צ'אט מורס</title>
+<style>
+:root{color-scheme:light;--bg:#e8eef0;--card:#fff;--ink:#10262e;--mute:#557079;--lamp:#f2a51a;--mine:#cfe6e2;--top:#123c46}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1f27;--card:#15303b;--ink:#eaf4f4;--mute:#91adb4;--mine:#1f4a4a}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font-family:Rubik,Arial,sans-serif;background:var(--bg);color:var(--ink);max-width:520px;margin:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+section{height:100%;display:flex;flex-direction:column;gap:8px;padding:10px}[hidden]{display:none!important}
+input,button{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:12px;padding:10px 12px;min-height:46px;min-width:0}
+input{flex:none}button{cursor:pointer}.gold{background:var(--lamp);color:#10262e;font-weight:600}
+.bar{display:flex;gap:8px;align-items:center;background:var(--top);color:#fff;border-radius:16px;padding:8px}
+.bar b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bar small{display:block;font-weight:400;opacity:.75}
+.av{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:1.5rem;padding:0;min-height:0}
+#avs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;justify-items:center}#avs .av{width:64px;height:64px;font-size:2rem}#avs [aria-pressed=true]{outline:4px solid var(--lamp)}
+#list,#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;min-height:60px}
+.chat{display:flex;gap:10px;align-items:center;text-align:start;flex:none}.chat small,.m small{display:block;color:var(--mute)}
+.row{display:flex;gap:6px}.row>*{flex:1}
+.m{background:var(--card);border-radius:14px;padding:8px 12px;max-width:88%;align-self:flex-end;flex:none}.m.me{background:var(--mine);align-self:flex-start}
+.m button{padding:3px 10px;min-height:32px;font-size:.85rem;margin-inline-end:6px}
+.code{direction:ltr;unicode-bidi:isolate;display:block;font-weight:800;letter-spacing:2px;overflow-wrap:anywhere}
+#draft{background:var(--card);border:2px solid var(--mute);border-radius:12px;padding:8px 12px;min-height:100px;max-height:24vh;overflow-y:auto}
+#pad{height:96px;flex:none;border-radius:24px;border:4px solid var(--lamp);font-size:1.2rem;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad.on{background:var(--lamp);color:#10262e}#send{flex:2}[aria-pressed=true].t{outline:2px solid var(--lamp);font-weight:600}
+details{position:relative}summary{list-style:none;cursor:pointer;font-size:1.8rem;width:44px;text-align:center}summary::-webkit-details-marker{display:none}
+details>div{position:absolute;inset-inline-end:0;top:100%;z-index:5;display:flex;flex-direction:column;gap:4px;width:240px;padding:6px;background:var(--card);border-radius:12px;box-shadow:0 6px 24px #0006}details>div button{text-align:start;font-weight:400}
+.tick{color:var(--mute);font-weight:800;margin-inline-start:6px;letter-spacing:-3px}.tick.seen{color:#1d9bf0}.badge{margin-inline-start:auto;background:var(--lamp);color:#10262e;border-radius:20px;min-width:26px;padding:2px 8px;text-align:center;font-style:normal;font-weight:700}
+#plus{align-self:flex-end;flex:none}#plus summary{width:60px;height:60px;border-radius:50%;background:var(--lamp);color:#10262e;font-size:2.4rem;line-height:56px;box-shadow:0 4px 14px #0005}#plus>div{top:auto;bottom:calc(100% + 8px)}
+</style>
+</head>
+<body>
+<section id="setup" hidden style="overflow-y:auto"><div class="bar"><button id="sback" aria-label="חזרה">→</button><b id="stitle"></b></div><div id="card" style="text-align:center"><span class="av" id="bigav" style="width:96px;height:96px;font-size:3rem;margin:0 auto"></span><h3 id="bigname"></h3><button id="edit">עריכת פרופיל</button></div><div id="form" style="display:flex;flex-direction:column;gap:8px"><input id="name" placeholder="השם שלך" maxlength="20"><div>בחר תמונה:</div><div id="avs"></div><button id="mypic">📷 תמונה מהטלפון</button><button id="save" class="gold">שמור</button></div><div id="more" style="display:flex;flex-direction:column;gap:8px"><div id="mynum"></div><b>תרגום</b><button id="share" class="t"></button><button id="see" class="t"></button><button id="invite">שלח את המספר שלי לחבר</button><button id="pass">הגדר ססמה לאפליקציה</button></div></section>
+<section id="info" hidden style="overflow-y:auto"></section>
+<section id="lock" hidden><h2>האפליקציה נעולה</h2><input id="pw" type="password" placeholder="ססמה"><button id="unlock" class="gold">כניסה</button></section>
+<section id="home" hidden>
+<div class="bar"><span class="av" id="myav"></span><b id="myname"></b><details><summary aria-label="תפריט">⋮</summary><div><button id="prof">הגדרות</button></div></details></div>
+<div id="status" role="status">מתחבר…</div>
+<input id="q" type="search" placeholder="🔍 חיפוש צ'אטים וקבוצות" aria-label="חיפוש צ'אטים וקבוצות">
+<div id="list"></div>
+<details id="plus"><summary aria-label="צ'אט או קבוצה חדשים">+</summary><div><button id="new">צ'אט חדש</button><button id="group">קבוצה חדשה</button></div></details>
+</section>
+<section id="room" hidden>
+<div class="bar"><button id="back" aria-label="חזרה">→</button><span class="av" id="rav"></span><b><span id="rname"></span><small id="seen"></small></b><details><summary aria-label="תפריט">⋮</summary><div><button id="lang"></button><button id="remove">מחק צ'אט</button></div></details></div>
+<div id="log"></div><div id="live"></div>
+<div id="draft"><span class="code" id="dc"></span><div id="dt"></div></div>
+<button id="pad">הקש כאן</button>
+<div class="row"><button id="space">רווח</button><button id="del">מחק</button><button id="send" class="gold">שלח</button></div>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const make=s=>Object.fromEntries(s.split(' ').map(p=>[p.slice(1),p[0]]));
+const MAPS={he:make('א.- ב-... ג--. ד-.. ה--- ו. ז--.. ח.... ט..- י.. כ-.- ל.-.. מ-- נ-. ס-.-. ע.--- פ.--. צ.-- ק--.- ר.-. ש... ת-'),
+en:make('A.- B-... C-.-. D-.. E. F..-. G--. H.... I.. J.--- K-.- L.-.. M-- N-. O--- P.--. Q--.- R.-. S... T- U..- V...- W.-- X-..- Y-.-- Z--..')};
+'1.---- 2..--- 3...-- 4....- 5..... 6-.... 7--... 8---.. 9----. 0-----'.split(' ').forEach(p=>{MAPS.he[p.slice(1)]=MAPS.en[p.slice(1)]=p[0]});
+const decode=(c,l)=>{let t=c.trim().split(' / ').map(w=>w.split(' ').filter(Boolean).map(x=>(MAPS[l]||MAPS.he)[x]||'?').join('')).join(' ');
+if(l==='he')t=t.replace(/[כמנפצ](?= |$)/g,x=>'ךםןףץ'['כמנפצ'.indexOf(x)]);return t};
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls||'';e.textContent=text||'';return e}
+const AV=[['🦊','#ffd6a5'],['🦁','#ffe58a'],['🐼','#d9e2e8'],['🐯','#ffc48c'],['🦉','#d7c3f1'],['🐬','#b9e3ff'],['🚀','#c7d2ff'],['⚡','#fff1a8'],['🌵','#c8ecc0'],['⚽','#cfeee8'],['🎸','#ffc9d6'],['🔦','#ffe0b0']];
+const isImg=v=>/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v);
+function photo(done){const f=el('input');f.type='file';f.accept='image/*';f.onchange=()=>{const img=new Image(),u=URL.createObjectURL(f.files[0]);img.onload=()=>{const c=document.createElement('canvas'),m=Math.min(img.width,img.height);c.width=c.height=128;c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,128,128);URL.revokeObjectURL(u);done(c.toDataURL('image/jpeg',.7))};img.src=u};f.click()}
+const avatar=(e,i)=>{e.style.backgroundImage='';e.style.backgroundSize='cover';if(isImg(i)){e.textContent='';e.style.backgroundImage='url('+i+')';return}const a=AV[i]||['👥','#cfe6e2'];e.textContent=a[0];e.style.background=a[1]};
+const me=store('mid')||Math.random().toString(36).slice(2,10);store('mid',me);
+const num=store('num')||String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000);store('num',num);
+let chats={};try{chats=JSON.parse(store('chats'))||{}}catch(e){}
+const keep=()=>store('chats',JSON.stringify(chats));
+const okRoom=r=>/^[a-z0-9]{6,40}$/i.test(r);
+const newRoom=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
+let av=isImg(store('av'))?store('av'):Number(store('av')||0),room=null,draft='',editing=null,lang=store('lang')==='en'?'en':'he',shareT=store('share')==='1',seeT=store('see')!=='0',down=0,tl,tw,ac,osc,client;
+const msgs={},live={},waiting={};
+const view=id=>['setup','lock','home','room','info'].forEach(s=>$(s).hidden=s!==id);
+const pub=(path,o)=>new Promise((ok,no)=>{if(!client||!client.connected){alert('אין חיבור כרגע');return no()}client.publish('morsechat/'+path,o?JSON.stringify(o):'',{qos:1,retain:true},e=>e?no(e):ok())});
+const sub=p=>client&&client.subscribe('morsechat/'+p,{qos:1});
+function addChat(r,info){if(!okRoom(r))return;chats[r]=Object.assign(chats[r]||{},info);keep();sub(r+'/#');if(info.peer){sub('u-'+info.peer+'/profile');sub('u-'+info.peer+'/seen')}home()}
+const title=c=>c.nick||c.title||(c.peer?'מספר '+c.peer:'הצ\'אט הקודם');
+const reads={},seen={},born=Date.now();
+const online=p=>seen[p]&&!seen[p].off&&Date.now()-seen[p].at<70000;
+const when=p=>!seen[p]?'':online(p)?'מחובר עכשיו':'נראה לאחרונה: '+new Date(seen[p].at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+function mark(){const c=chats[room];if(!c||document.hidden||$('room').hidden||!client||!client.connected)return;const t=Math.max(0,...Object.values(msgs[room]||{}).map(m=>m.t));if(c.read!==undefined&&t<=c.read)return;c.read=t;keep();client.publish('morsechat/'+room+'/read/'+me,JSON.stringify({t}),{retain:true})}
+function home(){avatar($('myav'),av);$('myname').replaceChildren(store('name')||'',el('small','','המספר שלי: '+num));
+$('list').replaceChildren(...Object.entries(chats).filter(([,c])=>title(c).toLowerCase().includes($('q').value.trim().toLowerCase())).map(([r,c])=>{const b=el('button','chat'),a=el('span','av'),t=el('div',''),last=Object.values(msgs[r]||{}).sort((x,y)=>x.t-y.t).pop();
+avatar(a,c.group?(c.av??-1):c.av);t.append(el('b','',title(c)),el('small','',last?last.name+': \u2066'+last.code+'\u2069':'אין עדיין הודעות'));if(c.peer&&seen[c.peer])t.append(el('small','',(online(c.peer)?'🟢 ':'')+when(c.peer)));b.append(a,t);
+const n=Object.values(msgs[r]||{}).filter(m=>m.from!==me&&m.t>(c.read||0)).length;if(n)b.append(el('i','badge',String(n)));b.onclick=()=>openRoom(r);return b}));
+if(!Object.keys(chats).length)$('list').append(el('div','','עוד אין צ\'אטים. לוחצים על + ואז "צ\'אט חדש" ומקלידים מספר של חבר.'))}
+function openRoom(r){room=r;draft='';editing=null;view('room');const c=chats[r];avatar($('rav'),c.group?(c.av??-1):c.av);$('rname').textContent=title(c);if(c.group)join();showSeen();labels();render();show(false)}
+function render(){if(!room)return;const c=chats[room];$('log').replaceChildren(...Object.values(msgs[room]||{}).sort((a,b)=>a.t-b.t).slice(-50).map(m=>{const mine=m.from===me,code=String(m.code||''),d=el('div','m'+(mine?' me':''));
+const b=el('button','','▶ השמע');b.onclick=()=>play(code);d.append(el('small','',String(m.name||'')),el('span','code',code),el('div','',seeT&&(mine||m.tr===true)?decode(code,m.lang):''),b);
+if(mine){const e=el('button','','ערוך'),x=el('button','','מחק');e.onclick=()=>{stop();editing=m;draft=code;$('send').textContent='שמור';show()};x.onclick=()=>{if(confirm('למחוק את ההודעה?'))pub(room+'/msgs/'+m.t+'-'+me).catch(()=>{})};d.append(e,x);const others=Object.entries(reads[room]||{}).filter(([k])=>k!==me).map(([,v])=>v),ok=others.length>0&&others.every(v=>v>=m.t),tk=el('span','tick'+(ok?' seen':''),'✓✓');tk.title=ok?'נקרא':'עוד לא נקרא';d.querySelector('small').append(tk)}return d}));
+mark();
+$('log').scrollTop=1e9;showLive()}
+function showLive(){if(!room)return;$('live').replaceChildren(...Object.values(live[room]||{}).filter(d=>d.code&&Date.now()-d.at<60000).map(d=>{const x=el('div','',d.name+' כותב: '+(seeT&&d.tr?decode(String(d.code),d.lang):''));x.append(el('bdi','code',String(d.code)));return x}))}
+setInterval(showLive,5000);
+function show(push=true){$('dc').textContent=draft;$('dt').textContent=draft?(seeT?decode(draft,lang):''):'הקשה קצרה = נקודה, לחיצה ארוכה = קו';$('lang').textContent='שפה: '+(lang==='he'?'עברית':'English');if(!editing)$('send').textContent='שלח';
+if(push&&room&&client&&client.connected)client.publish('morsechat/'+room+'/live/'+me,JSON.stringify({name:store('name'),code:draft,lang,tr:shareT,at:Date.now()}),{retain:true})}
+function labels(){for(const [id,on,t] of [['share',shareT,'החבר רואה תרגום'],['see',seeT,'אני רואה תרגום']]){$(id).textContent=(on?'✓ ':'✕ ')+t;$(id).setAttribute('aria-pressed',on)}}
+function tone(on){try{ac=ac||new AudioContext();ac.resume();if(osc){osc.stop();osc=null}if(on){osc=ac.createOscillator();const g=ac.createGain();g.gain.value=.15;osc.frequency.value=620;osc.connect(g).connect(ac.destination);osc.start()}}catch(e){}}
+let playing=false;
+async function play(code){if(playing)return;playing=true;const w=ms=>new Promise(r=>setTimeout(r,ms));for(const c of code){if(c==='.'||c==='-'){tone(true);await w(c==='.'?120:360);tone(false);await w(120)}else await w(c==='/'?500:240)}playing=false}
+const stop=()=>{clearTimeout(tl);clearTimeout(tw)};
+const pad=$('pad');
+function press(){if(down)return;down=performance.now();stop();pad.classList.add('on');tone(true)}
+function release(){if(!down)return;draft+=performance.now()-down<250?'.':'-';down=0;pad.classList.remove('on');tone(false);show();tl=setTimeout(()=>{draft+=' ';show()},800);tw=setTimeout(()=>{draft+='/ ';show()},2200)}
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);press()};pad.onpointerup=pad.onpointercancel=release;pad.oncontextmenu=e=>e.preventDefault();
+$('space').onclick=()=>{stop();if(draft&&!draft.endsWith('/ '))draft=draft.trimEnd()+' / ';show()};
+$('del').onclick=()=>{stop();draft=draft.endsWith('/ ')?draft.slice(0,-2):draft.trimEnd().slice(0,-1);show()};
+$('send').onclick=async()=>{stop();const code=draft.replace(/[ /]+$/,'');if(!code)return;const t=editing?editing.t:Date.now();
+try{await pub(room+'/msgs/'+t+'-'+me,{from:me,name:store('name'),code,lang,tr:shareT,t});draft='';editing=null;show()}catch(e){}};
+$('lang').onclick=()=>{lang=lang==='he'?'en':'he';store('lang',lang);show()};
+$('share').onclick=()=>{shareT=!shareT;store('share',shareT?'1':'0');labels()};
+$('see').onclick=()=>{seeT=!seeT;store('see',seeT?'1':'0');labels();render();show(false)};
+$('back').onclick=()=>{stop();draft='';editing=null;show();room=null;view('home');home()};
+const lookup=n=>new Promise(ok=>{waiting[n]=ok;client.unsubscribe('morsechat/u-'+n+'/profile',()=>sub('u-'+n+'/profile'));setTimeout(()=>ok(null),4000)});
+const clean=s=>String(s||'').replace(/\D/g,'');
+const invite=(n,r,info)=>pub('u-'+n+'/in/'+r,info);
+async function startChat(n,nick){if(n.length!==8||n===num)return alert('צריך מספר של 8 ספרות של חבר');
+const old=Object.keys(chats).find(r=>chats[r].peer===n);if(old){if(nick){chats[old].nick=nick;keep()}return openRoom(old)}
+if(!client||!client.connected)return alert('אין חיבור כרגע');const p=await lookup(n);if(!p)return alert('לא נמצא משתמש עם המספר הזה');
+const r=newRoom();try{await invite(n,r,{peer:num})}catch(e){return}addChat(r,{peer:n,title:p.name,av:p.av,nick});openRoom(r)}
+const beat=()=>client&&client.connected&&store('name')&&client.publish('morsechat/u-'+num+'/seen',JSON.stringify({at:Date.now()}),{retain:true});
+function showSeen(){const c=chats[room];if(c)$('seen').textContent=c.peer?when(c.peer):''}
+setInterval(()=>{if(!document.hidden)beat();showSeen();if(!$('home').hidden)home()},30000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(client&&client.connected&&store('name'))client.publish('morsechat/u-'+num+'/seen',JSON.stringify({at:Date.now(),off:true}),{retain:true})}else{beat();mark()}});
+const meta=(id,o)=>pub(room+'/meta/'+id,o);
+function join(){if((chats[room].out||{})[num])return;if(client&&client.connected&&store('name'))meta('m-'+num,{name:store('name')}).catch(()=>{})}
+const field=(label,value,max)=>{const i=el('input');i.placeholder=label;i.setAttribute('aria-label',label);i.value=value||'';i.maxLength=max;return i};
+const btn=(text,fn,cls)=>{const b=el('button',cls,text);b.onclick=fn;return b};
+function page(head,back,...kids){const bar=el('div','bar');bar.append(btn('→',back),el('b','',head));$('info').replaceChildren(bar,...kids);view('info')}
+const toRoom=()=>{view('room');$('rname').textContent=title(chats[room]);render()};
+function newChat(){const n=field('מספר טלפון בצ\'אט (8 ספרות)','',12),name=field('שם לשמירה','',30);n.inputMode='numeric';
+page('איש קשר חדש',()=>{view('home');home()},n,name,btn('שמור ופתח צ\'אט',()=>startChat(clean(n.value),name.value.trim()),'gold'))}
+const actions=(...b)=>{const d=el('div','row');d.append(...b);return d};
+const isAdmin=(c,n)=>c.owner===n||!!(c.admins||{})[n];
+function info(){const c=chats[room],a=el('span','av');avatar(a,c.group?(c.av??-1):c.av);a.style.cssText+=';width:96px;height:96px;font-size:3rem;margin:0 auto';
+const name=field(c.group?'שם הקבוצה':'שם איש הקשר',c.nick||c.title||'',30);
+if(!c.group)return page('פרטי איש קשר',toRoom,actions(btn('שמור',()=>{c.nick=name.value.trim();keep();toRoom()},'gold')),a,name,el('div','','מספר: '+c.peer),el('div','',when(c.peer)));
+const desc=field('תיאור הקבוצה',c.desc,150);
+const save=btn('💾 שמור',async()=>{try{if(name.value.trim()){await meta('name',{title:name.value.trim()});c.title=name.value.trim()}await meta('desc',{desc:desc.value.trim()});c.desc=desc.value.trim();keep();toRoom()}catch(e){}},'gold');
+const setPic=async v=>{try{await meta('photo',{av:v});c.av=v;keep();info()}catch(e){}};
+const pic=btn('📷 תמונה',()=>{const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:10px;justify-items:center';
+AV.forEach((_,i)=>{const b=el('button','av');avatar(b,i);b.style.cssText+=';width:64px;height:64px;font-size:2rem';b.onclick=()=>setPic(i);grid.append(b)});
+page('תמונה לקבוצה',info,grid,btn('📷 תמונה מהטלפון',()=>photo(setPic)))});
+const rows=Object.entries(c.members||{}).filter(([n])=>!(c.out||{})[n]).map(([n,v])=>{const row=el('div','m');row.style.cssText='align-self:stretch;max-width:none';
+row.append(el('b','',v+(n===num?' (אתה)':'')),el('small','',c.owner===n?'מנהל ראשי':isAdmin(c,n)?'מנהל':''));
+if(isAdmin(c,num)&&n!==num&&n!==c.owner){if(c.owner===num){const on=!isAdmin(c,n);row.append(btn(on?'הפוך למנהל':'בטל ניהול',async()=>{try{await meta('a-'+n,{on});(c.admins=c.admins||{})[n]=on;keep();info()}catch(e){}}))}
+row.append(btn('הוצא מהקבוצה',async()=>{if(!confirm('להוציא מהקבוצה?'))return;try{await meta('x-'+n,{out:true});await meta('a-'+n,{on:false});(c.out=c.out||{})[n]=true;keep();info()}catch(e){}}))}return row});
+page('פרטי קבוצה',toRoom,actions(btn('➕ צירוף',addFriends),pic,save),a,name,desc,el('b','','חברים בקבוצה ('+rows.length+')'),...rows)}
+function addFriends(){const c=chats[room],list=Object.values(chats).filter(x=>x.peer&&(!(c.members||{})[x.peer]||(c.out||{})[x.peer]));
+page('צירוף מאנשי קשר',info,...(list.length?list.map(x=>{const row=btn('',async()=>{try{await meta('x-'+x.peer,{out:false});await invite(x.peer,room,{group:true,title:title(c)});await meta('m-'+x.peer,{name:title(x)});(c.members=c.members||{})[x.peer]=title(x);(c.out=c.out||{})[x.peer]=false;keep();info()}catch(e){}},'chat'),i=el('span','av');avatar(i,x.av);row.append(i,el('b','',title(x)));return row}):[el('div','','אין עוד אנשי קשר לצרף. מוסיפים איש קשר דרך + ואז "צ\'אט חדש".')]))}
+async function kicked(r){client.unsubscribe('morsechat/'+r+'/#',()=>{});delete chats[r];delete msgs[r];keep();try{await pub('u-'+num+'/in/'+r)}catch(e){}if(room===r){room=null;view('home')}home();alert('הוצאת מהקבוצה')}
+$('rname').parentElement.onclick=info;$('rav').onclick=info;
+$('remove').onclick=async()=>{if(!confirm("למחוק את הצ'אט מהטלפון הזה?"))return;const r=room;try{await pub('u-'+num+'/in/'+r)}catch(e){return}client.unsubscribe('morsechat/'+r+'/#',()=>{});delete chats[r];delete msgs[r];keep();if(store('room')===r)store('room','');if(location.hash==='#'+r)history.replaceState(null,'',location.pathname);room=null;view('home');home()};
+$('new').onclick=newChat;
+$('group').onclick=async()=>{const name=(prompt('שם הקבוצה:')||'').trim().slice(0,30);if(!name)return;const r=newRoom();addChat(r,{group:true,title:name});openRoom(r);chats[r].owner=num;keep();try{await meta('owner',{num});await meta('name',{title:name})}catch(e){}info()};
+$('invite').onclick=async()=>{const url=location.origin+location.pathname+'#add='+num,text='המספר שלי בצ\'אט מורס: '+num;try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(text+' '+url);alert('הועתק')}}catch(e){}};
+const hash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(me+p)))].join('.');
+$('pass').onclick=async()=>{const p=prompt(store('lock')?'ססמה חדשה (ריק = ביטול הססמה):':'ססמה לאפליקציה:');if(p===null)return;store('lock',p?await hash(p):'');alert(p?'הססמה נשמרה':'אין ססמה')};
+$('unlock').onclick=async()=>{if(await hash($('pw').value)!==store('lock'))return alert('ססמה שגויה');start()};
+function setup(){view('setup');labels();const has=!!store('name');$('sback').hidden=$('more').hidden=$('card').hidden=!has;$('form').hidden=has;avatar($('bigav'),av);$('bigname').textContent=store('name')||'';$('stitle').textContent=has?'הגדרות':'הפרופיל שלך';$('mynum').textContent='המספר שלי: '+num;$('name').value=store('name')||'';$('avs').replaceChildren(...AV.map((a,i)=>{const b=el('button','av');avatar(b,i);b.setAttribute('aria-pressed',i===av);b.onclick=()=>{av=i;[...$('avs').children].forEach((c,j)=>c.setAttribute('aria-pressed',i===j))};return b}))}
+$('prof').onclick=setup;
+$('q').oninput=home;
+$('mypic').onclick=()=>photo(u=>{av=u;[...$('avs').children].forEach(c=>c.setAttribute('aria-pressed',false));alert('התמונה נבחרה. לוחצים שמור.')});
+$('edit').onclick=()=>{$('form').hidden=false;$('card').hidden=true};
+$('sback').onclick=()=>{view('home');home()};
+const profile=()=>client&&client.connected&&store('name')&&pub('u-'+num+'/profile',{name:store('name'),av}).catch(()=>{});
+let asked=false;
+function start(){if(!store('name'))return setup();view('home');home();if(asked||!client||!client.connected)return;const m=location.hash.match(/^#add=(\d{8})$/);if(m){asked=true;history.replaceState(null,'',location.pathname);startChat(m[1])}}
+$('save').onclick=()=>{const n=$('name').value.trim();if(!n)return alert('צריך שם');const first=!store('name');store('name',n);store('av',av);profile();beat();if(location.hash.startsWith('#add=')||first)start();else setup()};
+const old=/^#[0-9a-f]{24}$/.test(location.hash)?location.hash.slice(1):store('room');
+if(old&&okRoom(old)&&!chats[old]){chats[old]={group:true};keep()}
+if(window.mqtt){client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+client.on('connect',()=>{$('status').textContent='';sub('u-'+num+'/in/+');for(const r in chats){sub(r+'/#');if(chats[r].peer){sub('u-'+chats[r].peer+'/profile');sub('u-'+chats[r].peer+'/seen')}}profile();beat();if(!$('home').hidden)start()});
+client.on('offline',()=>$('status').textContent='אין חיבור, מנסה שוב…');
+client.on('message',(t,p)=>{const [,a,b,id]=t.split('/');let v=null;try{if(p.length)v=JSON.parse(p.toString())}catch(e){return}
+if(a.startsWith('u-')){const n=a.slice(2);if(b==='profile'&&v){if(waiting[n]){waiting[n](v);delete waiting[n]}for(const c of Object.values(chats))if(c.peer===n){c.title=String(v.name);c.av=v.av}keep()}
+else if(b==='seen'&&v){seen[n]=v;showSeen()}
+else if(b==='in'&&n===num&&v&&!chats[id])addChat(id,v.group?{group:true,title:String(v.title)}:{peer:clean(v.peer)})}
+else if(chats[a]&&b==='meta'){const c=chats[a];if(id==='name'&&v){c.title=String(v.title);if(a===room)$('rname').textContent=title(c)}else if(id==='desc'&&v)c.desc=String(v.desc);else if(id.startsWith('m-')&&v){c.members=c.members||{};c.members[id.slice(2)]=String(v.name)}else if(id==='owner'&&v&&!c.owner)c.owner=String(v.num);else if(id==='photo'&&v&&(isImg(v.av)||AV[v.av])){c.av=v.av;if(a===room)avatar($('rav'),c.av)}else if(id.startsWith('a-')&&v)(c.admins=c.admins||{})[id.slice(2)]=!!v.on;else if(id.startsWith('x-')&&v){(c.out=c.out||{})[id.slice(2)]=!!v.out;if(v.out&&id.slice(2)===num)return kicked(a)}keep()}
+else if(chats[a]&&b==='read'){reads[a]=reads[a]||{};if(v)reads[a][id]=v.t;if(a===room)render()}
+else if(chats[a]&&id){if(b==='msgs'&&v&&v.from!==me&&v.t>born&&!(msgs[a]||{})[id]){tone(true);setTimeout(()=>tone(false),150)}const box=b==='msgs'?msgs:b==='live'?live:null;if(!box||(b==='live'&&id===me))return;box[a]=box[a]||{};if(v)box[a][id]=v;else delete box[a][id];if(a===room){b==='msgs'?render():showLive()}}
+if(!$('home').hidden)home()})}else $('status').textContent='אין חיבור. רעננו את הדף.';
+document.addEventListener('click',e=>document.querySelectorAll('details[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('button'))d.open=false}));
+if(store('lock'))view('lock');else start();
+</script>
+</body>
+</html>
